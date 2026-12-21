@@ -20,7 +20,7 @@ This repository is everything you need to **use ZeroFlops and check our numbers 
 ## Verify it yourself in 5 minutes
 
 ```bash
-git clone https://github.com/Webwurks-studio/zeroflops-benchmarks && cd zeroflops-benchmarks
+git clone https://github.com/zeroflops-ai/zeroflops-benchmarks && cd zeroflops-benchmarks
 pip install -e .
 export ZEROFLOPS_API_KEY=pk_live_...        # free at https://zeroflops.com/console, $2 credit, no card
 python benchmarks/verify_live.py            # about $0.10 of credit

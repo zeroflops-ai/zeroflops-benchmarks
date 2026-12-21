@@ -1,6 +1,6 @@
 """Compile an adapter on ZeroFlops, wait for it, chat with it, and download + verify the .kmap.
 
-    pip install "zeroflops[openai] @ git+https://github.com/Webwurks-studio/zeroflops-benchmarks"
+    pip install "zeroflops[openai] @ git+https://github.com/zeroflops-ai/zeroflops-benchmarks"
     export ZEROFLOPS_API_KEY=pk_live_...
     python examples/quickstart.py train.jsonl
 """
