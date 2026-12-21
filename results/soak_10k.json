@@ -1,0 +1,65 @@
+{
+ "what": "30-minute soak, one RTX 4090, Qwen3-8B-AWQ, vLLM 0.16. Same seeded Poisson trace for both runs: 10 req/s over 10,000 tenants, plus 10 adapter add/delete events per second (18,000 swaps). 'zeroflops_serving' runs on the commercial ZeroFlops serving engine (not in this repository); 'native_vllm' is stock vLLM with no adapters.",
+ "trace": {
+  "minutes": 30.0,
+  "rate_req_s": 10.0,
+  "tenants": 10000,
+  "churn_hz": 10.0,
+  "seed": 2026
+ },
+ "native_vllm": {
+  "completed": 17828,
+  "submitted": 17861,
+  "aborted_by_tenant_delete": 33,
+  "unaccounted": 0,
+  "ooms": 0,
+  "cuda_errors": 0,
+  "other_errors": 0,
+  "tenants_served": 10146,
+  "output_tokens": 2566568,
+  "output_tok_s": 1424.5229648062996,
+  "ttft_s": {
+   "n": 17828,
+   "p50": 0.05686878031471565,
+   "p90": 0.0894965972978298,
+   "p99": 0.13560007890733342,
+   "max": 0.20831293782862303,
+   "mean": 0.05954888647769178,
+   "e2e_p50": 1.7508443110367011,
+   "e2e_p99": 3.640956575014869
+  }
+ },
+ "zeroflops_serving": {
+  "completed": 17828,
+  "submitted": 17861,
+  "aborted_by_tenant_delete": 33,
+  "unaccounted": 0,
+  "ooms": 0,
+  "cuda_errors": 0,
+  "other_errors": 0,
+  "tenants_served": 10146,
+  "output_tokens": 2566568,
+  "output_tok_s": 1424.5119433998912,
+  "ttft_s": {
+   "n": 17828,
+   "p50": 0.05708507782549077,
+   "p90": 0.09184875120092786,
+   "p99": 0.1408138117733142,
+   "max": 0.3226815363323112,
+   "mean": 0.06032386310735323,
+   "e2e_p50": 1.776192841328509,
+   "e2e_p99": 3.7186517093582707
+  },
+  "resident_adapters": 10000,
+  "resident_adapter_bytes": 69120000,
+  "adapter_swaps": 18000,
+  "hot_load_ms": {
+   "n": 18000,
+   "p50": 1.3377077411860228,
+   "p99": 1.7407717602327453,
+   "max": 3.0743409879505634
+  },
+  "cuda_graph_recaptures_after_startup": 0
+ },
+ "p99_ttft_delta_pct": 3.84
+}

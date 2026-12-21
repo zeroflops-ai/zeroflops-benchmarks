@@ -1,0 +1,76 @@
+{
+ "source": "G. K. Chesterton, Tremendous Trifles (1909), Project Gutenberg eBook #8092, public domain in the US",
+ "n_train_passages": 110,
+ "n_heldout_passages": 61,
+ "systems": {
+  "Prompted Base": {
+   "heldout_nll": 3.453474059725701,
+   "general_ppl": 16.16631349820158,
+   "sampled": {
+    "n": 30,
+    "loops": 0,
+    "loop_rate": 0.0,
+    "think_leaks": 0,
+    "mean_distinct2": 0.9551216641469994,
+    "mean_words": 261.3333333333333
+   },
+   "greedy": {
+    "n": 10,
+    "loops": 0,
+    "loop_rate": 0.0,
+    "think_leaks": 0,
+    "mean_distinct2": 0.9090074729139881,
+    "mean_words": 259.9
+   },
+   "ppl_drift_vs_base_pct": 0.0
+  },
+  "ZeroFlops .kmap": {
+   "train_seconds": 161.93698954582214,
+   "adapter_bytes": 6976,
+   "heldout_nll": 2.935671753190212,
+   "general_ppl": 15.766313854712267,
+   "sampled": {
+    "n": 30,
+    "loops": 0,
+    "loop_rate": 0.0,
+    "think_leaks": 0,
+    "mean_distinct2": 0.9601046644737248,
+    "mean_words": 233.0
+   },
+   "greedy": {
+    "n": 10,
+    "loops": 9,
+    "loop_rate": 0.9,
+    "think_leaks": 0,
+    "mean_distinct2": 0.31265970060244097,
+    "mean_words": 246.0
+   },
+   "ppl_drift_vs_base_pct": -2.4742786506881
+  },
+  "LoRA r8": {
+   "train_seconds": 65.01869320869446,
+   "adapter_bytes": 2097152,
+   "heldout_nll": 3.5847415756721306,
+   "general_ppl": 16.560775780117442,
+   "sampled": {
+    "n": 30,
+    "loops": 0,
+    "loop_rate": 0.0,
+    "think_leaks": 0,
+    "mean_distinct2": 0.9366635657648318,
+    "mean_words": 243.9
+   },
+   "greedy": {
+    "n": 10,
+    "loops": 6,
+    "loop_rate": 0.6,
+    "think_leaks": 0,
+    "mean_distinct2": 0.6935884949687701,
+    "mean_words": 220.3
+   },
+   "ppl_drift_vs_base_pct": 2.4400261813538826
+  }
+ },
+ "wall_seconds": 445.42097187042236,
+ "note": "Qwen3-8B AWQ INT4. Held-out = essays XXI-XXX of Tremendous Trifles, never seen in compile/training. general_ppl = WikiText-2 test perplexity; drift is relative to the base model. Samples: results/real_prose_samples.md."
+}
