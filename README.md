@@ -1,148 +1,144 @@
 # ZeroFlops SDK and benchmarks
 
-One frozen open-weight model, thousands of private specialists. [ZeroFlops](https://zeroflops.com) serves each
-specialist from a kilobyte-scale `.kmap` adapter (6,976 B on Qwen3-8B, 70× to 300× smaller than a rank-8 LoRA) with
-no extra matrix multiplications and the base weights frozen and SHA-256 verified, behind an OpenAI-compatible API.
+[ZeroFlops](https://zeroflops.com) gives every one of your customers their own private model, without a GPU bill for
+each one. All of them share one base model that never changes. What differs per customer is an adapter, a small file
+trained from that customer's examples and named in the request. The API is OpenAI-compatible.
 
-This repository is everything you need to **use ZeroFlops and check our numbers yourself**:
+![Tokens per second on one RTX 4090 when every request uses a different customer's model. With 64 at once, the plain model runs at 6,208, ZeroFlops at 6,051 and LoRA at 2,192.](assets/speed.png)
+
+Use this repository to call ZeroFlops from Python and to check our numbers yourself:
 
 | Path | What it is |
 |---|---|
-| `zeroflops/` | Thin Python client for `api.zeroflops.com`: compile, status, versions, artifact download with SHA-256 checks, webhook signature check, and an OpenAI SDK helper. |
-| `benchmarks/verify_live.py` | Verifies quality, speed and tenant isolation **directly against the live API** with your own key, on the $2 free credit. |
-| `benchmarks/suites.py`, `scoring.py` | The four synthetic SaaS suites behind every quality number, with held-out entities, and their exact metrics. |
-| `benchmarks/strong_prompts.py` | The hand-written strong-prompt baselines (full schema, every rule, three worked examples). |
-| `benchmarks/bench_decode.py` | The vLLM native and multi-LoRA throughput harness, to run on your own GPU. |
-| `results/` | Our raw measured JSON: throughput (Qwen3-8B on RTX 4090, Qwen3-32B on H100), the 10,000-tenant soak, and the real-prose comparison with every sample. |
+| `zeroflops/` | A thin Python client for `api.zeroflops.com`: train, status, versions, downloads with SHA-256 checks, webhook signatures, and an OpenAI SDK helper. |
+| `benchmarks/verify_live.py` | Checks quality, speed and isolation **against the live API** with your own key, on the $2 of free credit. |
+| `benchmarks/suites.py`, `scoring.py` | The four test sets behind every quality number, about invented companies, and how they are scored. |
+| `benchmarks/strong_prompts.py` | The strong prompts we compare with: the full schema, every rule and three worked examples. |
+| `benchmarks/bench_decode.py` | The speed test for plain vLLM and vLLM multi-LoRA, to run on your own GPU. |
+| `results/` | Our raw results: speed on Qwen3-8B and Qwen3-32B, the 10,000-customer test, and the writing-style test with every sample. |
 
-![Decode throughput on vLLM 0.16, RTX 4090, batch 64, every request a distinct tenant: native vLLM 6,208 tok/s, ZeroFlops .kmap 6,051 tok/s (97.5%), vLLM multi-LoRA r8 2,192 tok/s (35.3%)](assets/card_throughput.png)
-
-## Verify it yourself in 5 minutes
+## Check our numbers yourself
 
 ```bash
 git clone https://github.com/zeroflops-ai/zeroflops-benchmarks && cd zeroflops-benchmarks
 pip install -e .
 export ZEROFLOPS_API_KEY=pk_live_...        # free at https://zeroflops.com/console, $2 credit, no card
-python benchmarks/verify_live.py            # about $0.10 of credit
+python benchmarks/verify_live.py            # about six minutes and $0.10 of credit
 ```
 
-It runs, against `api.zeroflops.com`:
+It runs against `api.zeroflops.com`:
 
-- **Quality.** The catalog specialists (`std_erp_json`, `std_client_sql`, `std_ticket_route`) on 50 held-out items
-  of the public suites, scored with the same metrics as our tables, next to the base model with the same prompt.
-  Add `--strong-prompt` to score the base model with the strong prompts too.
-- **Speed.** Streamed time to first token and decode rate with each specialist vs the base, and a burst where every
-  concurrent request names a different specialist.
-- **Isolation.** A long random prefix is warmed on one specialist and timed on another: it must look as cold as a
-  never-seen prefix. Add `--key-b` with a key from a second account to run the same test across tenants.
-- **Integrity and delete** (`--compile`, one $0.25 compile). Compiles a specialist from 100 public examples, checks
-  the artifact's SHA-256, size and base binding against the served base hash at `/healthz`, deletes it, and confirms
-  `serving_revoked`, `kv_cache_purged`, `artifact_deleted` and 404s afterwards.
+- **Quality.** The ready-made models (`std_erp_json`, `std_client_sql`, `std_ticket_route`) on 50 unseen examples each,
+  scored like our tables, next to the base model with the same prompt. Add `--strong-prompt` to score the base model
+  with the strong prompts too.
+- **Speed.** Time to first token and tokens per second with each model against the base, and a burst in which every
+  request at once names a different model.
+- **Isolation.** A long random text is sent to one model and timed on another: it must look as new as a text nobody has
+  sent. Add `--key-b` with a key from a second account to run the same test between two customers.
+- **Training and deletion** (`--compile`, $0.25). Trains a model from 100 public examples, checks the file's SHA-256,
+  size and base model, deletes it, and confirms `serving_revoked`, `kv_cache_purged`, `artifact_deleted` and the `404`
+  afterwards.
 
-Over the public internet the timings include your network and a shared cluster. The GPU-level comparison with
-vLLM multi-LoRA is `benchmarks/bench_decode.py` on your own GPU, next to our raw results.
+After a quiet period the first request can take one to two minutes. Timings include your own network. To compare with
+LoRA on the GPU itself, run `benchmarks/bench_decode.py` on your own card and set it beside our raw results.
 
-## Published results (measured)
+## Results
 
-### Quality on held-out data
+These are our own tests, and the jobs are about invented companies.
+[The full set, with charts](https://zeroflops.com/docs/benchmarks), is in the docs.
 
-Each suite has 100 test examples whose entities never appear in training. PPL drift is WikiText-2 test perplexity
-relative to the unadapted base.
+### Quality on unseen examples
 
-| Base | Suite | Base model | With `.kmap` | WikiText-2 PPL drift |
+100 test examples per job. No name or number in them appears in training. Drift is how far general writing moved
+(perplexity on the WikiText-2 test set, against the base model).
+
+| Base model | Job | Base model alone | With an adapter | Drift |
 |---|---|---:|---:|---:|
-| Qwen3-8B | ERP invoice to JSON (field F1) | 0.00 | 0.999 | -1.19% |
-| Qwen3-8B | Client SQL (execution accuracy) | 0.00 | 0.94 | -1.75% |
+| Qwen3-8B | Invoices to JSON (field F1) | 0.00 | 0.999 | -1.19% |
+| Qwen3-8B | Questions to SQL (right rows returned) | 0.00 | 0.94 | -1.75% |
 | Qwen3-8B | Brand voice (style score) | 0.27 | 0.934 | +1.16% |
-| Qwen3-8B | Ticket routing (macro F1) | 0.00 | 0.973 | +0.22% |
-| Llama-3.1-8B-Instruct | ERP invoice to JSON (field F1) | 0.004 | 1.000 | +1.90% |
+| Qwen3-8B | Tickets to the right queue (macro F1) | 0.00 | 0.973 | +0.22% |
+| Llama-3.1-8B-Instruct | Invoices to JSON (field F1) | 0.004 | 1.000 | +1.90% |
 | Llama-3.1-8B-Instruct | Brand voice (style score) | 0.25 | 0.968 | +3.93% |
-| Qwen3-32B | ERP invoice to JSON (field F1) | 0.00 | 0.995 | -4.50% |
+| Qwen3-32B | Invoices to JSON (field F1) | 0.00 | 0.995 | -4.50% |
 | Qwen3-32B | Brand voice (style score) | 0.38 | 0.85 | -1.85% |
 
-On the live API, the catalog specialists score 0.998 (ERP JSON), 0.94 (SQL) and 0.955 (ticket routing) on 50
-held-out items each, against 0.00 for the base model: that is what `verify_live.py` re-measures.
+The base model alone gets a one-line instruction. A strong prompt does far better, so that is the fair comparison:
 
-Against a strong prompt (full schema and rules plus three examples, `benchmarks/strong_prompts.py`): ERP JSON ties
-(0.998 both), custom SQL exact match 94% vs 34%, brand voice 93.4% vs 95.0% (the prompt wins), ticket routing 97.3%
-vs 97.0%. The `.kmap` advantage there is throughput and memory: no per-tenant prompt in the KV cache.
+- **SQL is where a customer's own model pulls ahead.** 94% of its queries return the right rows, against 85% with the
+  strong prompt.
+- **Invoices, tickets and brand voice are level.** 0.999 against 0.998, 0.973 against 0.970, and 0.934 against 0.950,
+  where the prompt wins. The gain there is speed with many customers, not accuracy.
 
-### Real prose
+On the live API the ready-made models score 0.998 (invoices), 0.94 (SQL) and 0.955 (tickets) on 50 unseen examples
+each. That is what `verify_live.py` measures again.
 
-![Held-out G. K. Chesterton essay written from a neutral brief by the prompted base, a 2 MB LoRA and a 7 KB .kmap](assets/card_prose.png)
+### Speed with a different model on every request
 
-Style transfer to G. K. Chesterton's *Tremendous Trifles* (1909, public domain): essays 1-20 for training, essays
-21-30 held out. All 30 samples per system and the metrics are in
-[`results/real_prose_samples.md`](results/real_prose_samples.md) and `results/real_prose_metrics.json`.
+Tokens per second on vLLM 0.16, 4-bit base models. The percentage is the share of the plain model's speed.
 
-| System | Size | Held-out NLL | PPL drift | Loops, sampled (of 30) |
-|---|---:|---:|---:|---:|
-| Prompted base | 0 B | 3.453 | 0.00% | 0 |
-| LoRA r8 | 2,097,152 B | 3.585 | +2.44% | 0 |
-| `.kmap` | 6,976 B | **2.936** | **-2.47%** | 0 |
+| Qwen3-8B, one RTX 4090 | Plain model | ZeroFlops | vLLM multi-LoRA, rank 8 |
+|---|---:|---:|---:|
+| 1 request at a time | 155 | 155 (99.8%) | 113 (72.9%) |
+| 64 at once | 6,208 | 6,051 (97.5%) | 2,192 (35.3%) |
 
-### Throughput and multi-tenant serving
+| Qwen3-32B, one H100 80 GB | Plain model | ZeroFlops | vLLM multi-LoRA, rank 8 |
+|---|---:|---:|---:|
+| 1 request at a time | 98 | 97 (99.5%) | 57 (58.1%) |
+| 8 at once | 768 | 757 (98.6%) | 324 (42.3%) |
+| 32 at once | 2,431 | 2,396 (98.6%) | 635 (26.1%) |
+| 64 at once | 3,279 | 3,235 (98.7%) | 704 (21.5%) |
 
-End-to-end decode on vLLM 0.16 (Qwen3-8B-AWQ, one RTX 4090), every request on a different tenant:
+### 10,000 customers for 30 minutes
 
-| Batch | Native vLLM | ZeroFlops engine, `.kmap` per request | vLLM multi-LoRA r8 |
-|---:|---:|---:|---:|
-| 1 | 155 tok/s | 155 (99.8%) | 113 (72.9%) |
-| 64 | 6,208 tok/s | 6,051 (97.5%) | 2,192 (35.3%) |
+One RTX 4090 answered 10 requests per second for 10,000 customers' models, while every 0.1 seconds one model was
+deleted and a new one went live. There were no errors. 99% of requests got their first token within 140.8 ms, against
+135.6 ms for the plain model on the same traffic. All 10,000 models took 66 MiB of GPU memory
+([`results/soak_10k.json`](results/soak_10k.json)).
 
-The same comparison on Qwen3-32B-AWQ (vLLM 0.16, one H100 80 GB):
+You can run the plain and multi-LoRA columns again with `benchmarks/bench_decode.py`. **The ZeroFlops column and the
+30-minute test ran on our commercial engine, which is not part of this repository.** Its raw output is in `results/`,
+and `verify_live.py` checks the live service.
 
-| Batch | Native vLLM | ZeroFlops engine, `.kmap` per request | vLLM multi-LoRA r8 |
-|---:|---:|---:|---:|
-| 1 | 98 tok/s | 97 (99.5%) | 57 (58.1%) |
-| 8 | 768 tok/s | 757 (98.6%) | 324 (42.3%) |
-| 32 | 2,431 tok/s | 2,396 (98.6%) | 635 (26.1%) |
-| 64 | 3,279 tok/s | 3,235 (98.7%) | 704 (21.5%) |
+### Writing in one author's style
 
-30-minute soak at 10 req/s over 10,000 tenants with 10 adapter adds/deletes per second: all 10,000 adapters stay
-resident in 66 MiB of GPU memory, and p99 time-to-first-token is 140.8 ms vs 135.6 ms for native vLLM on the same
-trace (+3.8%), with 0 errors ([`results/soak_10k.json`](results/soak_10k.json)).
+Trained on 20 essays from G. K. Chesterton's *Tremendous Trifles* (1909, public domain), tested on the next ten. The
+adapter predicted the unseen essays better than the base model with a prompt (loss 2.936 against 3.453, lower is
+closer). All 30 samples per system are in [`results/real_prose_samples.md`](results/real_prose_samples.md).
 
-The native and multi-LoRA columns can be re-run with `benchmarks/bench_decode.py`. **The ZeroFlops column and the
-soak ran on our commercial serving engine, which is not part of this repository.** Its raw output is published
-alongside ours, and `verify_live.py` checks the live service.
+The LoRA in those files (3.585) learned its training essays too closely and did worse than the prompt. In a later run,
+which is not in this repository, a better-tuned LoRA came out slightly ahead of ours (2.898 against 2.955). So do not
+read this as a win over LoRA.
 
-## Where `.kmap` fits, and where it does not
+## Where it fits, and where it does not
 
-Good fit:
+It fits software with many customers who each need different answers: JSON and SQL in their own schema, their own
+queues and labels, their own tone, on a base model that already knows the subject.
 
-* **Many tenants on one GPU.** Thousands of customer-specific specialists on one frozen quantized base, at
-  near-native decode speed, where per-tenant LoRA weights would dominate memory and bandwidth.
-* **Format, style and routing tasks.** Structured extraction (JSON, SQL), classification and house voice, on top of
-  a base that already knows the domain.
-* **Auditable artifacts.** A fixed-size file with a CRC32 and a SHA-256 binding to the exact base weights; the
-  runtimes refuse an adapter built for a different checkpoint.
+It does not fit everything. What we measured:
 
-Limitations, measured:
+- **One customer and a simple job.** A good prompt does as well.
+- **New facts.** An adapter changes how the model answers, not what it knows. Keep facts in search or in the prompt.
+- **Few examples.** With 30 to 40 of them, a tuned LoRA did better than ours, and a strong prompt won two of three jobs.
+  Plan on 100 to 500.
+- **The last points of accuracy.** LoRA is level or slightly ahead on most jobs. On brand voice with Qwen3-32B it scored
+  1.00 against our 0.85.
+- **Long prose without sampling.** At temperature 0, 9 of 10 samples started to repeat themselves (LoRA: 6 of 10). With
+  temperature 0.7 and a repetition penalty of 1.1, none of 30 did. JSON and SQL are not affected.
+- **Drift is small but not zero.** Between -4.5% and +3.9% across these adapters.
+- **Another base model.** An adapter names its exact base model by SHA-256 and loads on no other. A new base needs new
+  training.
 
-* **It does not teach new knowledge.** A specialist steers what the base already computes. Facts the base lacks stay
-  missing: use retrieval.
-* **Greedy decoding loops on long-form prose.** With temperature 0, 9 of 10 `.kmap` prose samples fell into a loop
-  (LoRA: 6 of 10). Use sampling (temperature 0.7, repetition penalty 1.1 gave 0 of 30). Structured-output tasks are
-  unaffected.
-* **Drift is small but not zero.** General perplexity moved between -4.5% and +3.9% across the published adapters.
-* **Style on 32B trails LoRA.** The Qwen3-32B brand-voice adapter scores 0.85 against 1.00 for LoRA r8. Structured
-  output (ERP F1 0.995) is unaffected.
-* **Few labels.** With 30-40 labelled examples, a tuned rank-8 LoRA beat our research compilers and a strong prompt
-  won 2 of 3 tasks. Compile from 100 to 500 examples.
-* **One base per file.** An adapter is bound to one exact checkpoint and quantization. A new base needs a new compile.
-
-## Compile your own
+## Train your own
 
 ```bash
 pip install -e ".[openai]"
 export ZEROFLOPS_API_KEY=pk_live_...
-python examples/quickstart.py train.jsonl     # compile, wait, chat, download + verify the .kmap
+python examples/quickstart.py train.jsonl     # train, wait, chat, download and check the file
 ```
 
-Docs: [zeroflops.com/docs](https://zeroflops.com/docs). API reference:
-[zeroflops.com/docs/api-reference](https://zeroflops.com/docs/api-reference). MCP server for coding agents:
-[zeroflops.com/docs/mcp](https://zeroflops.com/docs/mcp).
+[Docs](https://zeroflops.com/docs) · [API reference](https://zeroflops.com/docs/api-reference) ·
+[MCP server for coding agents](https://zeroflops.com/docs/mcp)
 
 ## Credit
 

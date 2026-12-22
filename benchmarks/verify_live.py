@@ -13,13 +13,13 @@ compile). Nothing here needs a GPU or any ZeroFlops software beyond this file an
     python benchmarks/verify_live.py --json report.json    # machine-readable report
 
 Sections (each check prints PASS / FAIL / WARN / INFO):
-  models      /v1/models lists the base and the catalog specialists; /healthz publishes the served base SHA-256
-  quality     the catalog specialists on the held-out split of the public suites in benchmarks/suites.py (the
+  models      /v1/models lists the base and the ready-made models; /healthz publishes the served base SHA-256
+  quality     the ready-made models on the held-out split of the public suites in benchmarks/suites.py (the
               same items and metrics as the published tables), next to the base model with the same short prompt
               and, with --strong-prompt, the base model with the strong prompts from benchmarks/strong_prompts.py
-  speed       streamed time to first token and decode rate per specialist vs the base; then one burst where
-              every concurrent request names a different specialist vs the same burst on the base alone
-  isolation   a long unique prefix is warmed on one specialist, then timed on another specialist (and, with
+  speed       streamed time to first token and decode rate per model vs the base; then one burst where
+              every concurrent request names a different model vs the same burst on the base alone
+  isolation   a long unique prefix is warmed on one model, then timed on another model (and, with
               --key-b, from another account): it must look as cold as a never-seen prefix, never warm
   compile     (--compile) compile from 100 public training examples, check the artifact's SHA-256, size and base
               binding against /healthz, DELETE it, and confirm every delete step plus 404s afterwards
@@ -55,7 +55,7 @@ from zeroflops import APIError, ZeroFlops  # noqa: E402
 BASE = "qwen3-8b"
 CATALOG = {"erp_json": "std_erp_json", "client_sql": "std_client_sql", "ticket_route": "std_ticket_route"}
 METRIC = {"erp_json": "field F1", "client_sql": "execution accuracy", "ticket_route": "macro F1"}
-# Published on zeroflops.com/docs/benchmarks: catalog specialists through the chat API, 50 held-out items each.
+# Published on zeroflops.com/docs/benchmarks: ready-made models through the chat API, 50 held-out items each.
 PUBLISHED = {"erp_json": 0.998, "client_sql": 0.94, "ticket_route": 0.955}
 PRICE_MTOK, PRICE_COMPILE = 0.35, 0.25
 RESULTS, USAGE = [], {"tokens": 0, "compiles": 0}
@@ -129,7 +129,7 @@ def check_models(live):
     mark("PASS" if BASE in ids else "FAIL", f"base model {BASE} listed", section=s)
     for suite, name in CATALOG.items():
         mid = f"{BASE}:{name}"
-        mark("PASS" if mid in ids or name in ids else "FAIL", f"catalog specialist {mid} listed", section=s)
+        mark("PASS" if mid in ids or name in ids else "FAIL", f"ready-made model {mid} listed", section=s)
     h = live.zf.health()
     sha = h.get("base_model_sha256", "")
     ok = len(sha) == 64 and all(c in "0123456789abcdef" for c in sha)
@@ -190,8 +190,8 @@ def check_speed(live, reps, burst):
         mark("INFO", model, f"TTFT {ttft * 1e3:.0f} ms median, decode {rate:.0f} tok/s per stream", section=s)
     base_rate = rows[BASE]["decode_tok_s"] or 1
     worst = min(v["decode_tok_s"] for k, v in rows.items() if k != BASE)
-    mark("PASS" if worst >= 0.8 * base_rate else "WARN", "per-stream decode with a specialist vs the base",
-         f"slowest specialist at {100 * worst / base_rate:.0f}% of the base (published: 97.5-99.8% on a dedicated GPU)",
+    mark("PASS" if worst >= 0.8 * base_rate else "WARN", "per-stream decode with an adapter vs the base",
+         f"slowest adapter at {100 * worst / base_rate:.0f}% of the base (published: 97.5-99.8% on a dedicated GPU)",
          section=s)
 
     def burst_run(models):
@@ -203,8 +203,8 @@ def check_speed(live, reps, burst):
     mixed = [spec[i % len(spec)] for i in range(burst)]
     b = burst_run([BASE] * burst)
     m = burst_run(mixed)
-    rows["burst"] = {"n": burst, "base_tok_s": b, "mixed_specialists_tok_s": m}
-    mark("PASS" if m >= 0.8 * b else "WARN", f"burst of {burst} concurrent requests, a different specialist per request",
+    rows["burst"] = {"n": burst, "base_tok_s": b, "mixed_models_tok_s": m}
+    mark("PASS" if m >= 0.8 * b else "WARN", f"burst of {burst} concurrent requests, a different model per request",
          f"{m:.0f} tok/s aggregate vs {b:.0f} tok/s with the base alone ({100 * m / max(b, 1e-6):.0f}%)", section=s)
     return rows
 
@@ -226,11 +226,11 @@ def check_isolation(live, live_b, reps):
     for _ in range(reps):
         shared, fresh = _prefix(), _prefix()
         for _ in range(2):
-            ttft(live, a_model, shared)                 # warm the shared prefix on specialist A
-        warm = ttft(live, a_model, shared)              # same specialist, same prefix: may hit its own cache
-        other = ttft(live, b_model, shared)             # other specialist, same prefix: must be cold
-        cold = ttft(live, b_model, fresh)               # other specialist, never-seen prefix: the cold baseline
-        row = {"warm_same_tenant_ms": warm * 1e3, "other_specialist_same_prefix_ms": other * 1e3, "cold_ms": cold * 1e3}
+            ttft(live, a_model, shared)                 # warm the shared prefix on model A
+        warm = ttft(live, a_model, shared)              # same model, same prefix: may hit its own cache
+        other = ttft(live, b_model, shared)             # other model, same prefix: must be cold
+        cold = ttft(live, b_model, fresh)               # other model, never-seen prefix: the cold baseline
+        row = {"warm_same_tenant_ms": warm * 1e3, "other_model_same_prefix_ms": other * 1e3, "cold_ms": cold * 1e3}
         if live_b:
             row["other_account_same_prefix_ms"] = ttft(live_b, a_model, shared) * 1e3
             row["other_account_cold_ms"] = ttft(live_b, a_model, _prefix()) * 1e3
@@ -241,9 +241,9 @@ def check_isolation(live, live_b, reps):
     if med["warm_same_tenant_ms"] > 0.75 * med["cold_ms"]:
         mark("WARN", "no own-cache speed-up visible on this run", "network noise may hide cache effects; "
              "re-run with --isolation-reps 8 for a stronger test", section=s)
-    gap = med["cold_ms"] - med["other_specialist_same_prefix_ms"]
-    mark("PASS" if gap < 0.35 * med["cold_ms"] else "FAIL", "another specialist can't reuse the warmed prefix",
-         f"{med['other_specialist_same_prefix_ms']:.0f} ms vs cold {med['cold_ms']:.0f} ms", section=s)
+    gap = med["cold_ms"] - med["other_model_same_prefix_ms"]
+    mark("PASS" if gap < 0.35 * med["cold_ms"] else "FAIL", "another model can't reuse the warmed prefix",
+         f"{med['other_model_same_prefix_ms']:.0f} ms vs cold {med['cold_ms']:.0f} ms", section=s)
     if live_b:
         gap = med["other_account_cold_ms"] - med["other_account_same_prefix_ms"]
         mark("PASS" if gap < 0.35 * med["other_account_cold_ms"] else "FAIL",
@@ -283,7 +283,7 @@ def check_compile(live, base_sha, timeout):
         mark("PASS" if m.get("base_model_sha256") == base_sha else "FAIL",
              "artifact is bound to the base the fleet serves (manifest vs /healthz)", section=s)
         pred = live.chat(a["model"], user(test[0]["prompt"]), GEN_TOKENS["erp_json"])
-        mark("PASS" if pred.strip().startswith("{") else "WARN", "the new specialist answers", pred.strip()[:60], section=s)
+        mark("PASS" if pred.strip().startswith("{") else "WARN", "the new model answers", pred.strip()[:60], section=s)
     finally:
         d = live.zf.delete(aid)
         flags = {k: d.get(k) for k in ("serving_revoked", "kv_cache_purged", "artifact_deleted")}
@@ -303,7 +303,7 @@ def main():
     ap.add_argument("--key", default=os.environ.get("ZEROFLOPS_API_KEY"))
     ap.add_argument("--key-b", default=os.environ.get("ZEROFLOPS_API_KEY_B"), help="a key from a second account")
     ap.add_argument("--base-url", default=os.environ.get("ZEROFLOPS_BASE_URL", "https://api.zeroflops.com/v1"))
-    ap.add_argument("--n", type=int, default=50, help="held-out items per suite for the specialists (published: 50)")
+    ap.add_argument("--n", type=int, default=50, help="held-out items per suite for the ready-made models (published: 50)")
     ap.add_argument("--n-base", type=int, default=20, help="items per suite for the base model (0 to skip)")
     ap.add_argument("--strong-prompt", action="store_true", help="also score the base with the strong prompts")
     ap.add_argument("--rpm", type=float, default=50, help="request pacing per key (Pay As You Go limit: 60/min)")
