@@ -11,9 +11,8 @@ uses entities/values never seen in training (distribution shift, not just new ro
 
 Plus a WikiText-2 window loader for PPL drift.
 
-NOTE: these are synthetic stand-ins for real tenant data. They are harder than the
-reference's 5-template tasks (more templates, noisy surface forms, held-out entities),
-but real customer data will still be harder.
+NOTE: these are synthetic stand-ins for real tenant data. They use many templates, noisy
+surface forms and held-out entities, but real customer data will still be harder.
 """
 from __future__ import annotations
 

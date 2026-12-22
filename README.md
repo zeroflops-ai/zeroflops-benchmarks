@@ -140,13 +140,8 @@ python examples/quickstart.py train.jsonl     # train, wait, chat, download and 
 [Docs](https://zeroflops.com/docs) · [API reference](https://zeroflops.com/docs/api-reference) ·
 [MCP server for coding agents](https://zeroflops.com/docs/mcp)
 
-## Credit
-
-Adapting a quantized model without changing any of its weights was first shown on CPU by
-[@superalesha](https://github.com/alesha-pro/weird-silicon/tree/main/02-pte-tuning) in `02-pte-tuning` (MIT). Thank
-you. ZeroFlops' quantized GPU serving engine, compiler, `.kmap` format and kmap-edge runtime are separate,
-proprietary commercial software, available at [zeroflops.com](https://zeroflops.com).
-
 ## License
 
 The code in this repository (client, suites, scoring, harnesses, verifier) is MIT. See [`LICENSE`](LICENSE).
+The ZeroFlops serving engine, the compiler, the `.kmap` format and the kmap-edge runtime are separate, proprietary
+software and not part of it.
